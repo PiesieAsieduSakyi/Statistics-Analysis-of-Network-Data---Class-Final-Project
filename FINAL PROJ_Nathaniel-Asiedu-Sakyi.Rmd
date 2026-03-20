@@ -1,0 +1,689 @@
+---
+title: "STAT 5370 - FINAL PROJECT"
+author: "NATHANIEL ASIEDU SAKYI"
+date: "`r Sys.Date()`"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+setwd("C:/Users/nasakyi/Desktop/Natty/5370")
+
+library(igraph)
+
+
+
+```
+
+
+## IMPORTING THE CLEANED DATA SETS FOR BOTH POWER GRIDS
+
+```{r}
+# Importing the Texas 2000 Bus synthetic grid data
+
+TXdat <- read.csv("C:/Users/nasakyi/Desktop/Natty/5370/TEX_2000.csv")
+str(TXdat)
+
+```
+```{r}
+# Importing the South Carolina 500 Bus synthetic grid data
+
+SCdat <- read.csv("C:/Users/nasakyi/Desktop/Natty/5370/SCL_500.csv")
+str(SCdat)
+
+```
+
+# QUES. ONE: CREATING THE TWO NETWORKS FROM EDGELIST
+
+## I. THE TEXAS NETWORK
+
+```{r}
+TXdat_unique <- unique(TXdat)
+TXdata <- unique(TXdat_unique[,c(1,2)])   # Edge
+TXdata_edge <- data.matrix(TXdata)
+TXdata_network <- graph_from_edgelist(TXdata_edge,directed = F)
+
+#========== Removing Duplicity ================= 
+ed1 <- c(as.vector(TXdata_edge[,1]),as.vector(TXdata_edge[,2]))
+unique_ed1 <- unique(ed1)
+nodes_index <- sort(unique_ed1)
+m1 <- max(nodes_index)
+delete_nodes_index <- setdiff(c(1:m1),nodes_index)
+V(TXdata_network)$name <- V(TXdata_network)
+
+new_TXdata_network <- delete_vertices(TXdata_network,delete_nodes_index)
+V(new_TXdata_network); E(new_TXdata_network)
+
+igraph.options(vertex.size = 2, edge.arrow.size = 0.9,vertex.label = NA)
+plot(new_TXdata_network, layout = layout_with_fr, vertex.size = 3, 
+     vertex.label = NA,vertex.color = "blue",edge.color = "red",
+  main = "Original Power Grid Network of Texas")
+
+```
+
+**Comment:** The above is the original network graph belonging to the Synthetic Power Grid of Texas 2000 bus. From the above output, it can be seen that the network consists of $1538$ vertices and $1918$ edges.
+
+
+## II: THE SOUTH CAROLINA NETWORK
+
+```{r}
+SCdat_unique <- unique(SCdat)
+SCdata <- unique(SCdat_unique[,c(1,2)])   # Edge
+SCdata_edge <- data.matrix(SCdata)
+SCdata_network <- graph_from_edgelist(SCdata_edge,directed = F)
+
+#========== Removing Duplicity ================= 
+ed1 <- c(as.vector(SCdata_edge[,1]),as.vector(SCdata_edge[,2]))
+unique_ed1 <- unique(ed1)
+nodes_index <- sort(unique_ed1)
+m1 <- max(nodes_index)
+delete_nodes_index <- setdiff(c(1:m1),nodes_index)
+V(SCdata_network)$name <- V(SCdata_network)
+
+new_SCdata_network <- delete_vertices(SCdata_network,delete_nodes_index)
+V(new_SCdata_network); E(new_SCdata_network)
+
+igraph.options(vertex.size = 2, edge.arrow.size = 0.9,vertex.label = NA)
+plot(new_SCdata_network, layout = layout_with_fr, vertex.size = 3, 
+     vertex.label = NA,vertex.color = "green",edge.color = "orange",
+  main = "Original Power Grid Network of South Carolina")
+
+```
+
+**Comment:** The above is the original network graph belonging to the Synthetic Power Grid of South Carolina 500 bus. From the above output, it can be seen that the network consists of $410$ vertices and $463$ edges.
+
+
+
+# QUES. TWO: SUMMARY STATISTICS FOR THE TWO NETWORKS
+
+## TEXAS NETWORK SUMMARY STATISTICS
+
+```{r}
+degree1 <- degree(new_TXdata_network)
+
+node1 <- length(V(new_TXdata_network))
+edge1 <- length(E(new_TXdata_network))
+
+MinD1 <- min(degree1)
+MaxD1 <- max(degree1)
+
+meanD1 <- mean(degree1)
+assort1 <- assortativity_degree(new_TXdata_network)
+
+tab <- as.data.frame(cbind(node1,edge1,MinD1,MaxD1,meanD1,assort1))
+names(tab) <- c("Node","Edge","Min Degree","Max Degree",
+  "Mean Degree","Assortativity")
+knitr::kable(tab, caption = "Some Summary Statistics for original Texas Network")
+
+```
+*Comment:* It can be seen that the degree ranges from a minimum of 1 to a maximum of $8.$ The mean degree is approximately $2.5$ per node, whereas the the correlation between vertex pairs (i.e. assortativity) is weakly positive. It stands at around $0.14.$
+
+
+*Plot of Degree distribution of the Texas Network*
+```{r}
+ 
+degree_TXdata_N <- degree.distribution(new_TXdata_network)
+degree_TXdata <- degree_TXdata_N*V(new_TXdata_network) ;degree_TXdata
+
+plot(c(1:length(degree_TXdata_N)),degree_TXdata_N,type = "o", 
+  col = "red", ylab = "p(k)",xlab = "Degree", main = "Degree Distribution of Original Original Texas Network")
+
+```
+
+**Comment:** Obviously, the degrees are not normally distributed across the nodes, in the original Texas Network. The distribution is positively skewed as can be seen from the above.
+
+
+*Fitting the Observed, Exponential Poisson Degree distributions of the* *Original Texas Network*
+
+```{r}
+degree_of_TXdata <- as.numeric(degree1) 
+
+library(MASS)
+m1 <- fitdistr(degree_of_TXdata,densfun = "Poisson");m1 #lambda: 2.49414824 Mean=lambda
+
+m2 <- fitdistr(degree_of_TXdata,densfun = "exponential");m2 #gamma: 0.4009385  : Mean=(1/gamma)=1.476893
+
+plot(dpois(x = 1:8, lambda = 2.49414824), type = "o", lwd = 2, ylab = "p(k)",
+     xlab = "Number of edge (Degree), k", main = "Original Texas Degree Distribution",ylim = c(0,1), col = "red")
+
+lines(c(1:9),degree_TXdata_N,type = "o",  lwd = 2,col = "black")
+lines(dexp(x = 1:8, rate = 0.4009385),type = "o", lwd = 2, col = "blue")
+
+
+
+legend("topright",  #cex=1.1, y.intersp=.9,
+       c('Observed degree distribution ', 'Poisson degree
+         distribution','Exponential degree distribution'),
+       lwd = c(1,1,1), 
+       lty = c(1,1,1),
+       col = c('black',  'red','blue'))
+
+```
+
+**Comment:** Although neither of the two distributions perfectly fits the observed degree distribution, it could be seen that, the poisson distribution better approximates the observed degree distribution of the Original Texas Network than does the exponential distribution.
+
+
+## II: SOUTH CAROLINA NETWORK SUMMARY STATISTICS
+
+```{r}
+
+degree2 <- degree(new_SCdata_network)
+
+node2 <- length(V(new_SCdata_network))
+edge2 <- length(E(new_SCdata_network))
+
+MinD2 <- min(degree2)
+MaxD2 <- max(degree2)
+
+meanD2 <- mean(degree2)
+assort2 <- assortativity_degree(new_SCdata_network)
+
+tab2 <- as.data.frame(cbind(node2,edge2,MinD2,MaxD2,meanD2,assort2))
+names(tab2) <- c("Node","Edge","Min Degree","Max Degree",
+  "Mean Degree","Assortativity")
+knitr::kable(tab2, caption = "Some Summary Statistics for original South Carolina Network")
+
+```
+
+*Comment:* It can be seen that the degree ranges from a minimum of $1$ to a maximum of $9$. The mean degree is approximately $2.3$ per node, whereas the the correlation between vertex pairs (i.e. assortativity) is weakly negative. It stands at around $-0.12$.
+
+
+*Plot of Degree distribution of the Texas Network*
+
+```{r}
+degree_SCdata_N <- degree.distribution(new_SCdata_network)
+degree_SCdata <- degree_SCdata_N*V(new_SCdata_network) ;degree_SCdata
+
+plot(c(1:length(degree_SCdata_N)),degree_SCdata_N,type = "o", 
+  col = "blue", ylab = "p(k)",xlab = "Degree", main = "Degree Distribution of Original South Carolina Network")
+
+```
+
+**Comment:** Likewise, the degree distribution in the original South Carolina Network is non-normal. The curve is skewed to the right and exhibits a cubic polynomial behaviour.
+
+
+*Fitting the Observed, Exponential Poisson Degree distributions of the* *Original South Carolina Network*
+
+```{r}
+degree_of_SCdata <- as.numeric(degree2) 
+
+library(MASS)
+m1 <- fitdistr(degree_of_SCdata,densfun = "Poisson")
+
+m2 <- fitdistr(degree_of_SCdata,densfun = "exponential")  
+
+plot(dpois(x = 1:length(degree_SCdata_N), lambda = m1$estimate[[1]]), type = "o", lwd = 2, ylab = "p(k)",
+     xlab = "Number of edge (Degree), k", main = "Original Texas Degree Distribution",ylim = c(0,0.5), col = "red")
+
+lines(c(1:length(degree_SCdata_N)),degree_SCdata_N,type = "o",  lwd = 2,col = "grey")
+lines(dexp(x = 1:length(degree_SCdata_N), rate = m2$estimate[[1]]),type = "o", lwd = 2, col = "blue")
+
+
+
+legend("topright",  #cex=1.1, y.intersp=.9,
+       c('Observed degree distribution ', 'Poisson degree
+         distribution','Exponential degree distribution'),
+       lwd = c(1,1,1), 
+       lty = c(1,1,1),
+       col = c('grey',  'red','blue'))
+
+```
+
+**Comment:** Similarly, it can be observed from the above that, neither of the two distributions perfectly fits the observed degree distribution. But it appears the poisson distribution better approximates the observed degree distribution of the Original South Carolina Network than does the exponential distribution.
+
+
+# QUES. THREE: MODEL ANALYSIS OF THE NETWORKS FOR SELECTED MODELS
+
+## GEOMETRIC RANDOM GRAPH MODELS
+
+### I. THE TEXAS NETWORK
+```{r}
+r <- 0.55
+m <- edge1
+n <- node1
+set.seed(123)
+Geom_G <- sample_grg(n, r)
+Geom_TX <- delete_edges(Geom_G, sample(1:gsize(Geom_G),
+  size = gsize(Geom_G) - m))
+igraph.options(vertex.size = 2, layout=layout_with_fr,
+  edge.arrow.size = 0.5,vertex.label = NA)
+plot(Geom_TX, , vertex.color="blue",edge.color="red", main = "Geometric Random Graph For Texas Network")
+
+```
+
+
+```{r}
+TXGRGdegree <- degree(Geom_TX)
+
+TXGRGnode <- length(V(Geom_TX))
+TXGRGedge <- length(E(Geom_TX))
+
+MinD <- min(TXGRGdegree)
+MaxD <- max(TXGRGdegree)
+
+meanD <- mean(TXGRGdegree)
+assort <- assortativity_degree(Geom_TX)
+
+tab <- as.data.frame(cbind(TXGRGnode,TXGRGedge,MinD,MaxD,meanD,assort))
+names(tab) <- c("Node","Edge","Min Degree","Max Degree",
+  "Mean Degree","Assortativity")
+knitr::kable(tab, caption = "Some Summary Statistics for GRG Texas Network")
+
+degree_GRGTX_N <- degree.distribution(Geom_TX)
+degree_GRGTX <- degree_GRGTX_N*V(Geom_TX)
+
+plot(c(1:length(degree_GRGTX_N)),degree_GRGTX_N,type = "o", 
+  col = "red", ylab = "p(k)",xlab = "Degree", main = "Degree Distribution of
+  GRG Texas Network")
+
+```
+
+**Comment:** The degree ranges from a minimum of $0$ to a maximum of $9$. The average degree stands at approximately $2.5$ per node, and the correlation between vertex pairs is weakly negative with a coefficient of approximately $-0.02$.
+
+### II: THE SOUTH CAROLINA NETWORK
+
+```{r}
+r <- 0.55
+m <- edge2
+n <- node2
+set.seed(123)
+Geom_G <- sample_grg(n, r)
+Geom_SC <- delete_edges(Geom_G, sample(1:gsize(Geom_G),
+  size = gsize(Geom_G) - m))
+igraph.options(vertex.size = 3, layout = layout_with_fr,
+  edge.arrow.size = 0.5,vertex.label = NA)
+plot(Geom_SC, , vertex.color = "green",edge.color = "orange", main = "Geometric Random Graph For South Carolina Network")
+
+```
+
+
+```{r}
+SCGRGdegree <- degree(Geom_SC)
+
+SCGRGnode <- length(V(Geom_SC))
+SCGRGedge <- length(E(Geom_SC))
+
+MinD <- min(SCGRGdegree)
+MaxD <- max(SCGRGdegree)
+
+meanD <- mean(SCGRGdegree)
+assort <- assortativity_degree(Geom_SC)
+
+tab <- as.data.frame(cbind(SCGRGnode,SCGRGedge,MinD,MaxD,meanD,assort))
+names(tab) <- c("Node","Edge","Min Degree","Max Degree",
+  "Mean Degree","Assortativity")
+knitr::kable(tab, caption = "Some Summary Statistics for GRG South Carolina Network")
+
+degree_GRGSC_N <- degree.distribution(Geom_SC)
+degree_GRGSC <- degree_GRGSC_N*V(Geom_SC)
+
+plot(c(1:length(degree_GRGSC_N)),degree_GRGSC_N,type = "o", 
+  col = "blue", ylab = "p(k)",xlab = "Degree", main = "Degree Distribution of
+  GRG South Carolina Network")
+
+```
+
+**Comment:** The degree ranges from a minimum of $0$ to a maximum of $8$. The average degree stands at approximately $2.3$ per node, and the correlation between vertex pairs is weakly positive with a coefficient of approximately $0.05$. But the degree distribution curve exhibits a smoother pattern than the that of the original network.
+
+
+**Comment:** Comparing the Geometric Random Graph Models for the two networks, it can be seen that, the nodal degree range for the Texas network is wider than that of the South Carolina network. And although the mean nodal degree are almost equivalent, the correlation between vertex pairs is weakly negative in the Texas network, whereas it is weakly positive in the South Carolina network. Moreover, the model curves for both networks are right skewed, even though that of the Texas network is more heavy tailed.
+
+
+## ERDOS-RENYI GRAPH MODELS G(n,m)
+
+### I: THE TEXAS NETWORK
+```{r}
+m <- edge1
+n <- node1
+set.seed(123)
+TXER_G <- sample_gnm(n,m,directed = FALSE, loops = FALSE)
+igraph.options(vertex.size = 2,  edge.arrow.size = 0.9,vertex.label=NA) 
+plot(TXER_G, vertex.color = "blue",edge.color = "red", main = "Erdos-Renyi Random Graph for Texas Network")
+
+```
+
+
+```{r}
+TXERdegree <- degree(TXER_G)
+
+TXERnode <- length(V(TXER_G))
+TXERedge <- length(E(TXER_G))
+
+MinD <- min(TXERdegree)
+MaxD <- max(TXERdegree)
+
+meanD <- mean(TXERdegree)
+assort <- assortativity_degree(TXER_G)
+
+tab <- as.data.frame(cbind(TXERnode,TXERedge,MinD,MaxD,meanD,assort))
+names(tab) <- c("Node","Edge","Min Degree","Max Degree",
+  "Mean Degree","Assortativity")
+knitr::kable(tab, caption = "Some Summary Statistics for ER Texas Network")
+
+degree_ERTX_N <- degree.distribution(TXER_G)
+degree_ERTX <- degree_ERTX_N*V(TXER_G)
+
+plot(c(1:length(degree_ERTX_N)),degree_ERTX_N,type = "o", 
+  col = "red", ylab = "p(k)",xlab = "Degree", main = "Degree Distribution of
+  ER Texas Network")
+
+```
+
+**Comment:** The degree ranges from a minimum of $0$ to a maximum of $9$. The average degree stands at approximately $2.5$ per node, and the correlation between vertex pairs is very weakly positive with a coefficient of approximately $0.001$. Moreover, the degree distribution curve looks more like that of the original network.
+
+
+### II: THE SOUTH CAROLINA NETWORK
+```{r}
+m <- edge2
+n <- node2
+set.seed(123)
+SCER_G <- sample_gnm(n,m,directed = FALSE, loops = FALSE)
+igraph.options(vertex.size = 2,  edge.arrow.size = 0.9,vertex.label=NA) 
+plot(SCER_G, vertex.color = "green",edge.color = "orange", main = "Erdos-Renyi Random Graph for South Carolina Network")
+
+```
+
+```{r}
+SCERdegree <- degree(SCER_G)
+
+SCERnode <- length(V(SCER_G))
+SCERedge <- length(E(SCER_G))
+
+MinD <- min(SCERdegree)
+MaxD <- max(SCERdegree)
+
+meanD <- mean(SCERdegree)
+assort <- assortativity_degree(SCER_G)
+
+tab <- as.data.frame(cbind(SCERnode,SCERedge,MinD,MaxD,meanD,assort))
+names(tab) <- c("Node","Edge","Min Degree","Max Degree",
+  "Mean Degree","Assortativity")
+knitr::kable(tab, caption = "Some Summary Statistics for ER South Carolina Network")
+
+degree_ERSC_N <- degree.distribution(SCER_G)
+degree_ERSC <- degree_ERSC_N*V(SCER_G)
+
+plot(c(1:length(degree_ERSC_N)),degree_ERSC_N,type = "o", 
+  col = "blue", ylab = "p(k)",xlab = "Degree", main = "Degree Distribution of
+  ER South Carolina Network")
+
+```
+
+**Comment:** The degree ranges from a minimum of $0$ to a maximum of $7$. The average degree stands at approximately $2.3$ per node, and the correlation between vertex pairs is weakly positive with a coefficient of approximately $0.08$. Similarly, the degree distribution curve seems somewhat smoother than that of the original network.
+
+**Comment:** Comparing the Erdos-Renyi Random Graph Models for the two networks, it can be seen that, the nodal degree range for the Texas network is wider than that of the South Carolina network. And although the mean nodal degree are almost equivalent, the correlation between vertex pairs is weaker in the Texas network than that in the South Carolina network, both exhibit a weakly positive correlation between pairs of vertices. Moreover, the model curves for both networks are right skewed, even though that of the Texas network is more heavy tailed.
+
+
+## CONFIGURATION MODELS
+
+### I: THE TEXAS NETWORK
+```{r}
+TXCong_G <- degree.sequence.game(degree(new_TXdata_network))
+igraph.options(vertex.size = 2,  edge.arrow.size = 0.9,vertex.label=NA) 
+plot(TXCong_G, vertex.color = "blue",edge.color = "red", main = "Configuration Model Random Graph for Texas Network")
+
+```
+
+```{r}
+TXCMdegree <- degree(TXCong_G)
+
+TXCMnode <- length(V(TXCong_G))
+TXCMedge <- length(E(TXCong_G))
+
+MinD <- min(TXCMdegree)
+MaxD <- max(TXCMdegree)
+
+meanD <- mean(TXCMdegree)
+assort <- assortativity_degree(TXCong_G)
+
+tab <- as.data.frame(cbind(TXCMnode,TXCMedge,MinD,MaxD,meanD,assort))
+names(tab) <- c("Node","Edge","Min Degree","Max Degree",
+  "Mean Degree","Assortativity")
+knitr::kable(tab, caption = "Some Summary Statistics for CM Texas Network")
+
+degree_CMTX_N <- degree.distribution(TXCong_G)
+degree_CMTX <- degree_CMTX_N*V(TXCong_G)
+
+plot(c(1:length(degree_CMTX_N)),degree_CMTX_N,type = "o", 
+  col = "red", ylab = "p(k)",xlab = "Degree", main = "Degree Distribution of
+  Configuration Model of Texas Network")
+
+```
+
+**Comment:** The degree ranges from a minimum of $1$ to a maximum of $8$. The average degree stands at approximately $2.5$ per node, and the correlation between vertex pairs is very weakly positive with a coefficient of approximately $0.001$. The degree distributio curve looks more peaked this time.
+
+### II: THE SOUTH CAROLINA NETWORK
+
+```{r}
+SCCong_G <- degree.sequence.game(degree(new_SCdata_network))
+igraph.options(vertex.size = 2,  edge.arrow.size = 0.9,vertex.label=NA) 
+plot(SCCong_G, vertex.color = "green", edge.color = "orange", main = "Configuration Model Random Graph for South Carolina Network")
+
+```
+
+
+```{r}
+SCCMdegree <- degree(SCCong_G)
+
+SCCMnode <- length(V(SCCong_G))
+SCCMedge <- length(E(SCCong_G))
+
+MinD <- min(SCCMdegree)
+MaxD <- max(SCCMdegree)
+
+meanD <- mean(SCCMdegree)
+assort <- assortativity_degree(SCCong_G)
+
+tab <- as.data.frame(cbind(SCCMnode,SCCMedge,MinD,MaxD,meanD,assort))
+names(tab) <- c("Node","Edge","Min Degree","Max Degree",
+  "Mean Degree","Assortativity")
+knitr::kable(tab, caption = "Some Summary Statistics for CM South Carolina Network")
+
+degree_CMSC_N <- degree.distribution(SCCong_G)
+degree_CMSC <- degree_CMSC_N*V(SCCong_G)
+
+plot(c(1:length(degree_CMSC_N)),degree_CMSC_N,type = "o", 
+  col = "blue", ylab = "p(k)",xlab = "Degree", main = "Degree Distribution of
+  Configuration Model of South Carolina Network")
+
+```
+
+**Comment:** The degree ranges from a minimum of $1$ to a maximum of $9$. The average degree stands at approximately $2.3$ per node, and the correlation between vertex pairs is very weakly positive with a coefficient of approximately $-0.03$. The degree distribution curve looks very similar to that of the original network.
+
+
+**Comment:** Comparing the Configuration Random Graph Models for the two networks, it can be seen that, the nodal degree range for the Texas network is narrower this time, than that of the South Carolina network. And although the mean nodal degree are almost equivalent, the correlation between vertex pairs is weakly positive in the Texas network, whereas it is weakly negative in the South Carolina network. Moreover, the model curves for both networks are right skewed, with that of the South network having two peaks.
+
+## PREFERENTIAL ATTACHMENT MODELS
+
+### I: THE TEXAS NETWORK
+```{r}
+set.seed(123)
+n <- node1
+pw <- 1
+TXPrefAt_G <- sample_pa(n, power = pw, directed = FALSE)
+igraph.options(vertex.size = 2,  edge.arrow.size = 0.9,vertex.label = NA)
+plot(TXPrefAt_G,vertex.color = "blue", edge.color = "red", main = "Preferential Attachment Model for Texas Network")
+
+```
+
+```{r}
+TXPAdegree <- degree(TXPrefAt_G)
+
+TXPAnode <- length(V(TXPrefAt_G))
+TXPAedge <- length(E(TXPrefAt_G))
+
+MinD <- min(TXPAdegree)
+MaxD <- max(TXPAdegree)
+
+meanD <- mean(TXPAdegree)
+assort <- assortativity_degree(TXPrefAt_G)
+
+tab <- as.data.frame(cbind(TXPAnode,TXPAedge,MinD,MaxD,meanD,assort))
+names(tab) <- c("Node","Edge","Min Degree","Max Degree",
+  "Mean Degree","Assortativity")
+knitr::kable(tab, caption = "Some Summary Statistics for PA Texas Network")
+
+degree_PATX_N <- degree.distribution(TXPrefAt_G)
+degree_PATX <- degree_PATX_N*V(TXPrefAt_G)
+
+plot(c(1:length(degree_PATX_N)),degree_PATX_N,type = "o", 
+  col = "red", ylab = "p(k)",xlab = "Degree", main = "Degree Distribution of
+  Preferential Attachment Model of Texas Network")
+
+```
+
+**Comment:** The degree ranges from a minimum of $1$ to a maximum of $39$. The average degree stands at approximately $2$ per node, and the correlation between vertex pairs is very weakly negative with a coefficient of approximately $-0.1$. The degree distribution curve is heavily right-tailed.
+
+
+### II: THE SOUTH CAROLINA NETWORK
+```{r}
+set.seed(123)
+n <- node2
+pw <- 1
+SCPrefAt_G <- sample_pa(n, power = pw, directed = FALSE)
+igraph.options(vertex.size = 3,  edge.arrow.size = 0.9,vertex.label = NA)
+plot(SCPrefAt_G, vertex.color = "green", edge.color = "orange", main = "Preferential Attachment Model for South Carolina Network")
+
+```
+
+
+```{r}
+SCPAdegree <- degree(SCPrefAt_G)
+
+SCPAnode <- length(V(SCPrefAt_G))
+SCPAedge <- length(E(SCPrefAt_G))
+
+MinD <- min(SCPAdegree)
+MaxD <- max(SCPAdegree)
+
+meanD <- mean(SCPAdegree)
+assort <- assortativity_degree(SCPrefAt_G)
+
+tab <- as.data.frame(cbind(SCPAnode,SCPAedge,MinD,MaxD,meanD,assort))
+names(tab) <- c("Node","Edge","Min Degree","Max Degree",
+  "Mean Degree","Assortativity")
+knitr::kable(tab, caption = "Some Summary Statistics for PA South Carolina Network")
+
+degree_PASC_N <- degree.distribution(SCPrefAt_G)
+degree_PASC <- degree_PASC_N*V(SCPrefAt_G)
+
+plot(c(1:length(degree_PASC_N)),degree_PASC_N,type = "o", 
+  col = "blue", ylab = "p(k)",xlab = "Degree", main = "Degree Distribution of
+  Preferential Attachment Model of South Carolina Network")
+
+```
+
+**Comment:** The degree ranges from a minimum of $1$ to a maximum of $21$. The average degree stands at approximately $2$ per node, and the correlation between vertex pairs is very weakly positive with a coefficient of approximately $-0.2$. The degree distribution curve is also very heavily right-tailed.
+
+
+**Comment:** Comparing the Configuration Random Graph Models for the two networks, it can be seen that, the nodal degree range for the Texas network is wider than that of the South Carolina network. And although the mean nodal degree are almost equivalent, the correlation between vertex pairs is weakly negative for both networks. Moreover, the model curves for both networks are right skewed, with heavy tails.
+
+
+## EXPONENTIAL RANDOM GRAPH MODELS (ERGM)
+
+### I: THE TEXAS NETWORK
+
+```{r}
+library(ergm)
+my.network1 <- new_TXdata_network #using the cleaned France Network Data
+my.network1 <- network::as.network(as_edgelist(new_TXdata_network),
+  directed = FALSE) #converting into a network class object
+class(my.network1)
+
+my_network1 <- my.network1 ~ edges + degree(1) #specifying the ergm model
+summary(my_network1)
+
+my.network.fit1 <- ergm(my_network1) #Fitting the ergm model
+summary(my.network.fit1)
+
+mcmc.diagnostics(my.network.fit1) #Assessing Model Convergence
+
+```
+
+
+### II: THE SOUTH CAROLINA NETWORK
+
+```{r}
+my.network2 <- new_SCdata_network #using the cleaned France Network Data
+my.network2 <- network::as.network(as_edgelist(new_SCdata_network),
+  directed = FALSE) #converting into a network class object
+class(my.network2)
+
+my_network2 <- my.network2 ~ edges + degree(1) #specifying the ergm model
+summary(my_network1)
+
+my.network.fit2 <- ergm(my_network2) #Fitting the ergm model
+summary(my.network.fit2)
+
+mcmc.diagnostics(my.network.fit2) #Assessing Model Convergence
+```
+
+**Comment:**Having specified and fitted an exponential random graph models for each of the Texas and South Carolina networks, it is observed that the trace plots and histogram distributions from the Markov Chain Monte-Carlo convergence diagnostics point to a good fit of both models to real data.
+
+
+
+# QUES. FOUR: COMPARING DIFFERENT PROPERTIES OF THE TWO NETWORKS
+## AVERAGE PATH LENGTH, DIAMETER, DENSITY AND TRANSITIVITY
+
+```{r}
+#Texas Network
+AVPL_TX <- average.path.length(new_TXdata_network)
+Diam_TX <- diameter(new_TXdata_network)
+Dens_TX <- graph.density(new_TXdata_network)
+Trans_TX <- transitivity(new_TXdata_network)
+
+tab1 <- as.data.frame(cbind(AVPL_TX,Diam_TX,Dens_TX,Trans_TX))
+names(tab) <- c("Avg Path Length","Diameter","Density","Transitivity")
+knitr::kable(tab1, caption = "Some Properties of The Texas Network")
+
+
+#South Carolina Network
+AVPL_SC <- average.path.length(new_SCdata_network)
+Diam_SC <- diameter(new_SCdata_network)
+Dens_SC <- graph.density(new_SCdata_network)
+Trans_SC <- transitivity(new_SCdata_network)
+
+tab2 <- as.data.frame(cbind(AVPL_SC,Diam_SC,Dens_SC,Trans_SC))
+names(tab) <- c("Avg Path Length","Diameter","Density","Transitivity")
+knitr::kable(tab2, caption = "Some Properties of The South Carolina Network")
+
+```
+
+**Comment:** From the two outputted tables corresponding to the Texas and South Carolina networks respectively, it can be seen that the Average Path Length along any edge between vertex pairs is longer for the Texas network than for the South Carolina network. Hpwever, the density and transitivity of the South Carolina network are greater than the Texas network, implying that, the relative frequency with which connected triples close to form triangles is higher in the South Carolina network than in the Texas network.
+
+
+## NODE CENTRALITY: BETWEENNESS, CLOSENESS AND EIGENVECTOR CENTRALITIES
+
+```{r}
+# Histogram Plots of all Texas Network Node Centralities in one
+Bet_TX <- betweenness(new_TXdata_network)
+Clo_TX <- closeness(new_TXdata_network)
+Eig_TX <- evcent(new_TXdata_network)$vector
+
+par(mfrow = c(1, 3))
+hist(Bet_TX, col = "red", xlab = "Node", main = "Betweenness")
+hist(Clo_TX, col = "blue", xlab = "Node", main = "Closeness")
+hist(Eig_TX, col = "green", xlab = "Node", main = "Eigenvector")
+title("Texas Network Node Centralities", outer = T)
+
+```
+
+
+```{r}
+# Histogram Plots of all South Carolina Network Node Centralities in one
+Bet_SC <- betweenness(new_SCdata_network)
+Clo_SC <- closeness(new_SCdata_network)
+Eig_SC <- evcent(new_SCdata_network)$vector
+
+par(mfrow = c(1, 3))
+hist(Bet_SC, col = "red", xlab = "Node", main = "Betweenness")
+hist(Clo_SC, col = "blue", xlab = "Node", main = "Closeness")
+hist(Eig_SC, col = "green", xlab = "Node", main = "Eigenvector")
+title("South Carolina Network Node Centralities", outer = T)
+
+```
+
+**Comments:** A comparative analysis of the histograms across the various nodal centralities between the Texas and the South Carolina networks reveal that, there exist more betweenness and eigenvector centrality nodes within the South Carolina network than there are in the Texas network. On the contrary, there are more closeness centrality nodes within the Texas network than there are within the South Carolina network. This conclusions are reached based on the average area of each histogram pertaining to the various nodal centralities corresponding to the two networks.
